@@ -5,6 +5,7 @@ import {
   Wallet,
   CheckCircle2,
   Plus,
+  Camera,
 } from 'lucide-react';
 import type { Purchase } from '../types';
 import {
@@ -20,7 +21,7 @@ interface CalendarViewProps {
   monthIndex: number;
   onChangeMonth: (year: number, monthIndex: number) => void;
   purchases: Purchase[];
-  onSelectDay: (dateKey: string) => void;
+  onSelectDay: (dateKey: string, autoScan?: boolean) => void;
   onOpenSettle: () => void;
 }
 
@@ -143,7 +144,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <button
             type="button"
             className="btn btn-secondary btn-icon-text"
-            onClick={() => onSelectDay(todayKey)}
+            onClick={() => onSelectDay(todayKey, true)}
+            title="Zrób zdjęcie faktury lub paragonu"
+          >
+            <Camera size={18} />
+            Skanuj
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-icon-text"
+            onClick={() => onSelectDay(todayKey, false)}
             title="Dodaj zakup na dziś"
           >
             <Plus size={18} />

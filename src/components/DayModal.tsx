@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Check,
@@ -7,17 +7,27 @@ import {
   Receipt,
   CheckCircle2,
   Clock,
+  Camera,
+  Image as ImageIcon,
+  Loader2,
+  Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type { Purchase } from '../types';
 import {
   formatDateLongPL,
+  formatDateShortPL,
   formatPLN,
   parseDecimalInput,
 } from '../utils/format';
+import { scanInvoiceImage, type ParsedInvoiceData } from '../utils/invoiceOcr';
 
 interface DayModalProps {
   dateKey: string;
   purchases: Purchase[];
+  autoScanOnOpen?: boolean;
+  onChangeDate?: (newDateKey: string) => void;
   onClose: () => void;
   onAddPurchase: (data: {
     date: string;
@@ -43,6 +53,8 @@ interface DayModalProps {
 export const DayModal: React.FC<DayModalProps> = ({
   dateKey,
   purchases,
+  autoScanOnOpen = false,
+  onChangeDate,
   onClose,
   onAddPurchase,
   onUpdatePurchase,
@@ -56,6 +68,18 @@ export const DayModal: React.FC<DayModalProps> = ({
   const [priceGross, setPriceGross] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  // OCR state
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState(0);
+  const [scanLabel, setScanLabel] = useState('');
+  const [scanResult, setScanResult] = useState<ParsedInvoiceData | null>(null);
+  const [scanPreviewUrl, setScanPreviewUrl] = useState<string | null>(null);
+  const [showRawText, setShowRawText] = useState(false);
+
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const autoScanTriggeredRef = useRef(false);
+
   // Close on Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -65,6 +89,24 @@ export const DayModal: React.FC<DayModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  // Revoke preview URL on unmount or change
+  useEffect(() => {
+    return () => {
+      if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
+    };
+  }, [scanPreviewUrl]);
+
+  // Trigger camera input if user opened modal via "Skanuj FV"
+  useEffect(() => {
+    if (autoScanOnOpen && !autoScanTriggeredRef.current) {
+      autoScanTriggeredRef.current = true;
+      const timer = window.setTimeout(() => {
+        cameraInputRef.current?.click();
+      }, 150);
+      return () => window.clearTimeout(timer);
+    }
+  }, [autoScanOnOpen]);
+
   const resetForm = () => {
     setEditingId(null);
     setDocumentNumber('');
@@ -73,6 +115,56 @@ export const DayModal: React.FC<DayModalProps> = ({
     setPriceNet('');
     setPriceGross('');
     setError(null);
+    setScanResult(null);
+    setShowRawText(false);
+    if (scanPreviewUrl) {
+      URL.revokeObjectURL(scanPreviewUrl);
+      setScanPreviewUrl(null);
+    }
+  };
+
+  const handlePhotoSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
+    setScanPreviewUrl(URL.createObjectURL(file));
+    setIsScanning(true);
+    setScanProgress(5);
+    setScanLabel('Przygotowanie zdjęcia...');
+    setScanResult(null);
+    setError(null);
+
+    try {
+      const parsed = await scanInvoiceImage(file, (pct, label) => {
+        setScanProgress(pct);
+        setScanLabel(label);
+      });
+      setScanResult(parsed);
+
+      if (parsed.documentNumber) {
+        setDocumentNumber(parsed.documentNumber);
+      }
+      if (parsed.priceGross !== null) {
+        setPriceGross(parsed.priceGross.toFixed(2).replace('.', ','));
+      }
+      if (parsed.priceNet !== null) {
+        setPriceNet(parsed.priceNet.toFixed(2).replace('.', ','));
+      }
+      if (parsed.suggestedItem && !item.trim()) {
+        setItem(parsed.suggestedItem);
+      }
+    } catch (err) {
+      console.error('Błąd skanowania OCR:', err);
+      setError(
+        'Nie udało się odczytać zdjęcia. Spróbuj zrobić wyraźniejsze zdjęcie lub wpisz dane ręcznie.'
+      );
+    } finally {
+      setIsScanning(false);
+    }
   };
 
   const startEdit = (p: Purchase) => {
@@ -199,6 +291,155 @@ export const DayModal: React.FC<DayModalProps> = ({
                 </button>
               )}
             </div>
+
+            {/* OCR Photo Scanner Box */}
+            {!editingId && (
+              <div className="scan-box">
+                <div className="scan-box-top">
+                  <div className="scan-box-title">
+                    <Sparkles size={15} />
+                    <span>Skanuj fakturę lub paragon ze zdjęcia</span>
+                  </div>
+                  <div className="scan-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={isScanning}
+                      onClick={() => cameraInputRef.current?.click()}
+                    >
+                      <Camera size={15} />
+                      Zrób zdjęcie
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      disabled={isScanning}
+                      onClick={() => galleryInputRef.current?.click()}
+                    >
+                      <ImageIcon size={15} />
+                      Z galerii
+                    </button>
+                  </div>
+                </div>
+
+                {/* Hidden inputs: rear camera & photo gallery */}
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoSelected}
+                  style={{ display: 'none' }}
+                />
+                <input
+                  ref={galleryInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoSelected}
+                  style={{ display: 'none' }}
+                />
+
+                {isScanning && (
+                  <div className="scan-progress">
+                    <div className="scan-progress-row">
+                      <Loader2 size={15} className="spin" />
+                      <span>
+                        {scanLabel} ({scanProgress}%)
+                      </span>
+                    </div>
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${scanProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {!isScanning && scanResult && (
+                  <div className="scan-result">
+                    <div className="scan-result-row">
+                      {scanPreviewUrl && (
+                        <img
+                          src={scanPreviewUrl}
+                          alt="Podgląd zeskanowanej faktury"
+                          className="scan-thumb"
+                        />
+                      )}
+                      <div className="scan-result-info">
+                        <strong>
+                          {scanResult.documentNumber ||
+                          scanResult.priceGross !== null
+                            ? 'Odczytano dane ze zdjęcia:'
+                            : 'Nie wykryto numeru ani kwoty'}
+                        </strong>
+                        <ul>
+                          <li>
+                            Nr FV/paragonu:{' '}
+                            <strong>
+                              {scanResult.documentNumber ?? 'nie znaleziono'}
+                            </strong>
+                          </li>
+                          <li>
+                            Kwota brutto:{' '}
+                            <strong>
+                              {scanResult.priceGross !== null
+                                ? formatPLN(scanResult.priceGross)
+                                : 'nie znaleziono'}
+                            </strong>
+                          </li>
+                          {scanResult.netEstimatedFromVat23 && (
+                            <li className="scan-note">
+                              Netto wyliczono automatycznie dla VAT 23% —
+                              sprawdź lub użyj przycisków VAT poniżej.
+                            </li>
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {scanResult.detectedDate &&
+                      scanResult.detectedDate !== dateKey &&
+                      onChangeDate && (
+                        <button
+                          type="button"
+                          className="vat-chip scan-date-chip"
+                          onClick={() => onChangeDate(scanResult.detectedDate!)}
+                        >
+                          Wykryto datę {formatDateShortPL(scanResult.detectedDate)}{' '}
+                          — przełącz na ten dzień
+                        </button>
+                      )}
+
+                    {scanResult.rawText && (
+                      <div className="scan-raw-wrap">
+                        <button
+                          type="button"
+                          className="text-btn scan-raw-toggle"
+                          onClick={() => setShowRawText((v) => !v)}
+                        >
+                          {showRawText ? (
+                            <>
+                              <ChevronUp size={14} /> Ukryj odczytany tekst
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown size={14} /> Podgląd odczytanego
+                              tekstu
+                            </>
+                          )}
+                        </button>
+                        {showRawText && (
+                          <pre className="scan-raw-text">
+                            {scanResult.rawText}
+                          </pre>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {error && <div className="form-error">{error}</div>}
 

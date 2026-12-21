@@ -20,6 +20,7 @@ export function App() {
   const [year, setYear] = useState(now.getFullYear());
   const [monthIndex, setMonthIndex] = useState(now.getMonth());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [autoScanOnOpen, setAutoScanOnOpen] = useState(false);
 
   const [purchases, setPurchases] = useState<Purchase[]>(() => loadPurchases());
   const [settlements, setSettlements] = useState<Settlement[]>(() =>
@@ -157,7 +158,10 @@ export function App() {
               setMonthIndex(m);
             }}
             purchases={purchases}
-            onSelectDay={(dateKey) => setSelectedDay(dateKey)}
+            onSelectDay={(dateKey, autoScan = false) => {
+              setAutoScanOnOpen(autoScan);
+              setSelectedDay(dateKey);
+            }}
             onOpenSettle={() => setActiveTab('settle')}
           />
         )}
@@ -219,7 +223,19 @@ export function App() {
         <DayModal
           dateKey={selectedDay}
           purchases={selectedDayPurchases}
-          onClose={() => setSelectedDay(null)}
+          autoScanOnOpen={autoScanOnOpen}
+          onChangeDate={(newDateKey) => {
+            setSelectedDay(newDateKey);
+            const [y, m] = newDateKey.split('-').map(Number);
+            if (y && m) {
+              setYear(y);
+              setMonthIndex(m - 1);
+            }
+          }}
+          onClose={() => {
+            setSelectedDay(null);
+            setAutoScanOnOpen(false);
+          }}
           onAddPurchase={handleAddPurchase}
           onUpdatePurchase={handleUpdatePurchase}
           onDeletePurchase={handleDeletePurchase}

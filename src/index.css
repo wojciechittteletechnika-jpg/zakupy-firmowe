@@ -1238,3 +1238,154 @@ input {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* OCR Invoice Scanner Box */
+.scan-box {
+  background: var(--primary-soft);
+  border: 1px dashed #93c5fd;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scan-box-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scan-box-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.scan-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.scan-actions .btn {
+  flex: 1;
+}
+
+.scan-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scan-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.progress-track {
+  width: 100%;
+  height: 6px;
+  background: #dbeafe;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.scan-result {
+  background: var(--surface);
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scan-result-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.scan-thumb {
+  width: 56px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.scan-result-info {
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.scan-result-info ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
+
+.scan-note {
+  color: var(--amber);
+  font-weight: 500;
+}
+
+.scan-date-chip {
+  align-self: flex-start;
+  background: var(--primary-soft);
+  border-color: #93c5fd;
+  color: var(--primary);
+}
+
+.scan-raw-wrap {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.scan-raw-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+.scan-raw-text {
+  margin: 6px 0 0;
+  padding: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-muted);
+}

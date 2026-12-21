@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zakupy-firmowe-v2';
+const CACHE_NAME = 'zakupy-firmowe-v3';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
