@@ -33,8 +33,6 @@ interface DayModalProps {
     date: string;
     documentNumber: string;
     item: string;
-    quantity: string;
-    priceNet: number;
     priceGross: number;
   }) => void;
   onUpdatePurchase: (
@@ -42,8 +40,6 @@ interface DayModalProps {
     data: {
       documentNumber: string;
       item: string;
-      quantity: string;
-      priceNet: number;
       priceGross: number;
     }
   ) => void;
@@ -63,8 +59,6 @@ export const DayModal: React.FC<DayModalProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [documentNumber, setDocumentNumber] = useState('');
   const [item, setItem] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [priceNet, setPriceNet] = useState('');
   const [priceGross, setPriceGross] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -80,7 +74,6 @@ export const DayModal: React.FC<DayModalProps> = ({
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const autoScanTriggeredRef = useRef(false);
 
-  // Close on Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -89,14 +82,12 @@ export const DayModal: React.FC<DayModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  // Revoke preview URL on unmount or change
   useEffect(() => {
     return () => {
       if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
     };
   }, [scanPreviewUrl]);
 
-  // Trigger camera input if user opened modal via "Skanuj FV"
   useEffect(() => {
     if (autoScanOnOpen && !autoScanTriggeredRef.current) {
       autoScanTriggeredRef.current = true;
@@ -111,8 +102,6 @@ export const DayModal: React.FC<DayModalProps> = ({
     setEditingId(null);
     setDocumentNumber('');
     setItem('');
-    setQuantity('1');
-    setPriceNet('');
     setPriceGross('');
     setError(null);
     setScanResult(null);
@@ -151,9 +140,6 @@ export const DayModal: React.FC<DayModalProps> = ({
       if (parsed.priceGross !== null) {
         setPriceGross(parsed.priceGross.toFixed(2).replace('.', ','));
       }
-      if (parsed.priceNet !== null) {
-        setPriceNet(parsed.priceNet.toFixed(2).replace('.', ','));
-      }
       if (parsed.suggestedItem && !item.trim()) {
         setItem(parsed.suggestedItem);
       }
@@ -171,48 +157,22 @@ export const DayModal: React.FC<DayModalProps> = ({
     setEditingId(p.id);
     setDocumentNumber(p.documentNumber);
     setItem(p.item);
-    setQuantity(p.quantity);
-    setPriceNet(p.priceNet.toFixed(2).replace('.', ','));
     setPriceGross(p.priceGross.toFixed(2).replace('.', ','));
     setError(null);
-  };
-
-  const applyVatRate = (rate: number) => {
-    const netVal = parseDecimalInput(priceNet);
-    const grossVal = parseDecimalInput(priceGross);
-    if (!Number.isNaN(netVal) && netVal > 0) {
-      const calcGross = Math.round(netVal * (1 + rate) * 100) / 100;
-      setPriceGross(calcGross.toFixed(2).replace('.', ','));
-      setError(null);
-    } else if (!Number.isNaN(grossVal) && grossVal > 0) {
-      const calcNet = Math.round((grossVal / (1 + rate)) * 100) / 100;
-      setPriceNet(calcNet.toFixed(2).replace('.', ','));
-      setError(null);
-    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const docTrim = documentNumber.trim();
-    const itemTrim = item.trim();
-    const qtyTrim = quantity.trim() || '1';
-    const netVal = parseDecimalInput(priceNet);
+    const itemTrim = item.trim() || 'Zakup firmowy';
     const grossVal = parseDecimalInput(priceGross);
 
     if (!docTrim) {
-      setError('Wpisz numer faktury lub paragonu.');
+      setError('Wpisz numer FV, WZ lub paragonu.');
       return;
     }
-    if (!itemTrim) {
-      setError('Wpisz, co zostało kupione.');
-      return;
-    }
-    if (Number.isNaN(netVal) || Number.isNaN(grossVal)) {
-      setError('Podaj poprawne kwoty netto i brutto.');
-      return;
-    }
-    if (grossVal <= 0 && netVal <= 0) {
-      setError('Kwota zakupu musi być większa od zera.');
+    if (Number.isNaN(grossVal) || grossVal <= 0) {
+      setError('Podaj poprawną kwotę końcową brutto.');
       return;
     }
 
@@ -220,8 +180,6 @@ export const DayModal: React.FC<DayModalProps> = ({
       onUpdatePurchase(editingId, {
         documentNumber: docTrim,
         item: itemTrim,
-        quantity: qtyTrim,
-        priceNet: netVal,
         priceGross: grossVal,
       });
     } else {
@@ -229,8 +187,6 @@ export const DayModal: React.FC<DayModalProps> = ({
         date: dateKey,
         documentNumber: docTrim,
         item: itemTrim,
-        quantity: qtyTrim,
-        priceNet: netVal,
         priceGross: grossVal,
       });
     }
@@ -298,7 +254,7 @@ export const DayModal: React.FC<DayModalProps> = ({
                 <div className="scan-box-top">
                   <div className="scan-box-title">
                     <Sparkles size={15} />
-                    <span>Skanuj fakturę lub paragon ze zdjęcia</span>
+                    <span>Skanuj FV, WZ lub paragon ze zdjęcia</span>
                   </div>
                   <div className="scan-actions">
                     <button
@@ -322,7 +278,6 @@ export const DayModal: React.FC<DayModalProps> = ({
                   </div>
                 </div>
 
-                {/* Hidden inputs: rear camera & photo gallery */}
                 <input
                   ref={cameraInputRef}
                   type="file"
@@ -362,7 +317,7 @@ export const DayModal: React.FC<DayModalProps> = ({
                       {scanPreviewUrl && (
                         <img
                           src={scanPreviewUrl}
-                          alt="Podgląd zeskanowanej faktury"
+                          alt="Podgląd zeskanowanego dokumentu"
                           className="scan-thumb"
                         />
                       )}
@@ -375,7 +330,7 @@ export const DayModal: React.FC<DayModalProps> = ({
                         </strong>
                         <ul>
                           <li>
-                            Nr FV/paragonu:{' '}
+                            Nr dokumentu:{' '}
                             <strong>
                               {scanResult.documentNumber ?? 'nie znaleziono'}
                             </strong>
@@ -388,12 +343,6 @@ export const DayModal: React.FC<DayModalProps> = ({
                                 : 'nie znaleziono'}
                             </strong>
                           </li>
-                          {scanResult.netEstimatedFromVat23 && (
-                            <li className="scan-note">
-                              Netto wyliczono automatycznie dla VAT 23% —
-                              sprawdź lub użyj przycisków VAT poniżej.
-                            </li>
-                          )}
                         </ul>
                       </div>
                     </div>
@@ -444,91 +393,39 @@ export const DayModal: React.FC<DayModalProps> = ({
             {error && <div className="form-error">{error}</div>}
 
             <div className="field">
-              <label htmlFor="doc-num">Nr FV lub paragonu</label>
+              <label htmlFor="doc-num">Nr FV / WZ / paragonu</label>
               <input
                 id="doc-num"
                 type="text"
-                placeholder="np. FV/2026/12/04 lub Paragon 128"
+                placeholder="np. FV/2026/12/04, WZ/12/2026 lub Paragon 128"
                 value={documentNumber}
                 onChange={(e) => setDocumentNumber(e.target.value)}
                 autoComplete="off"
               />
             </div>
 
-            <div className="field-row">
-              <div className="field field-grow">
-                <label htmlFor="item-name">Co kupowałeś</label>
-                <input
-                  id="item-name"
-                  type="text"
-                  placeholder="np. Wkręty, klej, paliwo"
-                  value={item}
-                  onChange={(e) => setItem(e.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-
-              <div className="field field-qty">
-                <label htmlFor="item-qty">Ile</label>
-                <input
-                  id="item-qty"
-                  type="text"
-                  placeholder="1 szt."
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  autoComplete="off"
-                />
-              </div>
+            <div className="field">
+              <label htmlFor="item-name">Co kupiono (krótki opis)</label>
+              <input
+                id="item-name"
+                type="text"
+                placeholder="np. Wkręty, silikon, paliwo (opcjonalnie)"
+                value={item}
+                onChange={(e) => setItem(e.target.value)}
+                autoComplete="off"
+              />
             </div>
 
-            <div className="field-row">
-              <div className="field">
-                <label htmlFor="price-net">Cena netto (zł)</label>
-                <input
-                  id="price-net"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={priceNet}
-                  onChange={(e) => setPriceNet(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="price-gross">Cena brutto (zł)</label>
-                <input
-                  id="price-gross"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={priceGross}
-                  onChange={(e) => setPriceGross(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="vat-helper">
-              <span className="vat-label">Przelicz VAT:</span>
-              <button
-                type="button"
-                className="vat-chip"
-                onClick={() => applyVatRate(0.23)}
-              >
-                23%
-              </button>
-              <button
-                type="button"
-                className="vat-chip"
-                onClick={() => applyVatRate(0.08)}
-              >
-                8%
-              </button>
-              <button
-                type="button"
-                className="vat-chip"
-                onClick={() => applyVatRate(0)}
-              >
-                0%
-              </button>
+            <div className="field">
+              <label htmlFor="price-gross">Kwota końcowa brutto (zł)</label>
+              <input
+                id="price-gross"
+                type="text"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={priceGross}
+                onChange={(e) => setPriceGross(e.target.value)}
+              />
             </div>
 
             <button type="submit" className="btn btn-primary btn-full">
@@ -575,16 +472,12 @@ export const DayModal: React.FC<DayModalProps> = ({
 
                       <div className="purchase-desc">
                         <strong>{p.item}</strong>
-                        <span className="purchase-qty">Ilość: {p.quantity}</span>
                       </div>
 
                       <div className="purchase-item-bottom">
                         <div className="purchase-prices">
                           <span className="price-gross">
                             {formatPLN(p.priceGross)}
-                          </span>
-                          <span className="price-net">
-                            netto {formatPLN(p.priceNet)}
                           </span>
                         </div>
 

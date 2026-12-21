@@ -37,7 +37,6 @@ export const SettleView: React.FC<SettleViewProps> = ({
   const [note, setNote] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  // Sync selection when unsettled list changes (e.g. new purchase added or settled)
   useEffect(() => {
     setSelectedIds((prev) => {
       const validIds = new Set(unsettled.map((p) => p.id));
@@ -45,7 +44,6 @@ export const SettleView: React.FC<SettleViewProps> = ({
       for (const id of prev) {
         if (validIds.has(id)) next.add(id);
       }
-      // If nothing was selected previously and list just loaded, select all
       if (next.size === 0 && unsettled.length > 0 && prev.size === 0) {
         for (const p of unsettled) next.add(p.id);
       }
@@ -78,15 +76,10 @@ export const SettleView: React.FC<SettleViewProps> = ({
     [unsettled, selectedIds]
   );
 
-  const totals = useMemo(() => {
-    let net = 0;
-    let gross = 0;
-    for (const p of selectedPurchases) {
-      net += p.priceNet;
-      gross += p.priceGross;
-    }
-    return { net, gross };
-  }, [selectedPurchases]);
+  const totalGross = useMemo(
+    () => selectedPurchases.reduce((sum, p) => sum + p.priceGross, 0),
+    [selectedPurchases]
+  );
 
   const handleConfirm = () => {
     if (selectedPurchases.length === 0) return;
@@ -107,8 +100,8 @@ export const SettleView: React.FC<SettleViewProps> = ({
           </div>
           <h2>Wszystko rozliczone!</h2>
           <p>
-            Nie masz obecnie żadnych nierozliczonych faktur ani paragonów.
-            Dodaj nowe zakupy w kalendarzu.
+            Nie masz obecnie żadnych nierozliczonych dokumentów (FV, WZ ani
+            paragonów). Dodaj nowe zakupy w kalendarzu.
           </p>
           <button
             type="button"
@@ -129,14 +122,10 @@ export const SettleView: React.FC<SettleViewProps> = ({
           <div>
             <h2 className="card-title">Rozlicz nierozliczone</h2>
             <p className="muted-label">
-              Zaznacz faktury i paragony, z których się rozliczasz
+              Zaznacz dokumenty (FV / WZ / paragony), z których się rozliczasz
             </p>
           </div>
-          <button
-            type="button"
-            className="text-btn"
-            onClick={toggleAll}
-          >
+          <button type="button" className="text-btn" onClick={toggleAll}>
             {allSelected ? 'Odznacz wszystkie' : 'Zaznacz wszystkie'}
           </button>
         </div>
@@ -174,7 +163,7 @@ export const SettleView: React.FC<SettleViewProps> = ({
         </div>
       </div>
 
-      {/* Checklist of unsettled invoices */}
+      {/* Checklist of unsettled documents */}
       <div className="settle-list">
         {unsettled.map((p) => {
           const checked = selectedIds.has(p.id);
@@ -204,13 +193,9 @@ export const SettleView: React.FC<SettleViewProps> = ({
                 </div>
                 <div className="settle-item-desc">
                   <span>{p.item}</span>
-                  <span className="settle-qty">({p.quantity})</span>
                 </div>
                 <div className="settle-item-prices">
                   <strong>{formatPLN(p.priceGross)}</strong>
-                  <span className="price-net">
-                    netto {formatPLN(p.priceNet)}
-                  </span>
                 </div>
               </div>
             </button>
@@ -236,11 +221,10 @@ export const SettleView: React.FC<SettleViewProps> = ({
             <span className="muted-label">
               Zaznaczono: {selectedPurchases.length} z {unsettled.length}
             </span>
-            <div className="price-net">Netto: {formatPLN(totals.net)}</div>
           </div>
           <div className="settle-total-gross">
-            <span className="muted-label">Do wypłaty brutto</span>
-            <strong>{formatPLN(totals.gross)}</strong>
+            <span className="muted-label">Do wypłaty</span>
+            <strong>{formatPLN(totalGross)}</strong>
           </div>
         </div>
 
@@ -258,10 +242,10 @@ export const SettleView: React.FC<SettleViewProps> = ({
           <div className="confirm-box">
             <p>
               Czy na pewno otrzymałeś{' '}
-              <strong>{formatPLN(totals.gross)}</strong> za{' '}
+              <strong>{formatPLN(totalGross)}</strong> za{' '}
               <strong>{selectedPurchases.length}</strong>{' '}
               {selectedPurchases.length === 1 ? 'dokument' : 'dokumenty'}?
-              Zaznaczone faktury trafią do historii i nie będą już liczone do
+              Zaznaczone dokumenty trafią do historii i nie będą już liczone do
               zwrotu.
             </p>
             <div className="confirm-actions">

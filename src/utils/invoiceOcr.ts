@@ -1,8 +1,6 @@
 export interface ParsedInvoiceData {
   documentNumber: string | null;
   priceGross: number | null;
-  priceNet: number | null;
-  netEstimatedFromVat23: boolean;
   detectedDate: string | null;
   suggestedItem: string | null;
   rawText: string;
@@ -69,7 +67,6 @@ async function preprocessImageForOcr(file: File): Promise<Blob | File> {
 }
 
 function parseMoneyString(raw: string): number | null {
-  // Handle spaces as thousands separators (e.g. "1 234,56") and comma decimal
   const normalized = raw
     .replace(/\u00A0/g, ' ')
     .replace(/\s+/g, '')
@@ -97,24 +94,24 @@ const INVALID_DOC_TOKENS = new Set([
   'PARAGON',
   'FISKALNY',
   'FAKTURA',
+  'WYDANIE',
 ]);
 
 function cleanDocCandidate(raw: string): string | null {
   const cleaned = raw.trim().replace(/^[:.#\-\s]+|[,.;:\s]+$/g, '');
   if (cleaned.length < 3 || cleaned.length > 32) return null;
-  // Must contain at least one digit to be an invoice/receipt number
   if (!/\d/.test(cleaned)) return null;
   if (INVALID_DOC_TOKENS.has(cleaned.toUpperCase())) return null;
-  // Avoid matching pure dates like 21.12.2026 as invoice numbers
   if (/^\d{2}[.-]\d{2}[.-]20\d{2}$/.test(cleaned)) return null;
   if (/^20\d{2}[.-]\d{2}[.-]\d{2}$/.test(cleaned)) return null;
   return cleaned;
 }
 
 function extractDocumentNumber(text: string): string | null {
-  // 1. Explicit Polish invoice/receipt label (same line)
+  // 1. Explicit Polish invoice / WZ / receipt label (same line)
   const labeledPatterns = [
     /(?:Faktura(?:[ \t]+VAT)?|Faktura[ \t]+uproszczona|Nr[ \t]+faktury|Numer[ \t]+faktury|Nr[ \t]+FV|Nr[ \t]+dokumentu)[ \t]*(?:nr|numer|no\.?)?[:.#\- \t]*([A-Z0-9][A-Z0-9/\\\-_.]{2,28})/gi,
+    /(?:Wydanie[ \t]+zewn[ęe]trzne|Dokument[ \t]+WZ|Nr[ \t]+WZ|\bWZ\b)[ \t]*(?:nr|numer|no\.?)?[:.#\- \t]*([A-Z0-9][A-Z0-9/\\\-_.]{2,26})/gi,
     /(?:Nr[ \t]+wydruku|Nr[ \t]+paragonu|Par\.?[ \t]*nr|Paragon(?:[ \t]+fiskalny)?[ \t]+(?:nr|numer))[:.#\- \t]*([A-Z0-9][A-Z0-9/\\\-_.]{2,24})/gi,
   ];
 
@@ -125,15 +122,17 @@ function extractDocumentNumber(text: string): string | null {
     }
   }
 
-  // 2. Standalone Polish invoice prefixes (FV/..., FA/..., FVS/..., FS/..., PAR/...)
-  const prefixRegex = /\b((?:FV|FA|FVS|FS|FVT|FMP|PAR|PF)[/\-][A-Z0-9/\-]{2,24})\b/gi;
+  // 2. Standalone Polish prefixes (FV/..., FA/..., WZ/..., PAR/...)
+  const prefixRegex =
+    /\b((?:FV|FA|FVS|FS|FVT|FMP|WZ|PAR|PF)[/\-][A-Z0-9/\-]{2,24})\b/gi;
   for (const match of text.matchAll(prefixRegex)) {
     const candidate = cleanDocCandidate(match[1] ?? '');
     if (candidate) return candidate.toUpperCase();
   }
 
-  // 3. Slash-formatted invoice numbers containing a year (e.g. 124/12/2026 or 2026/12/0045)
-  const slashYearRegex = /\b(\d{1,6}\/\d{1,4}\/20\d{2}|20\d{2}\/\d{1,2}\/\d{1,6})\b/g;
+  // 3. Slash-formatted document numbers containing a year (e.g. 124/12/2026)
+  const slashYearRegex =
+    /\b(\d{1,6}\/\d{1,4}\/20\d{2}|20\d{2}\/\d{1,2}\/\d{1,6})\b/g;
   for (const match of text.matchAll(slashYearRegex)) {
     const candidate = cleanDocCandidate(match[1] ?? '');
     if (candidate) return candidate;
@@ -151,46 +150,41 @@ function extractLabeledAmount(text: string, regexes: RegExp[]): number | null {
     }
   }
   if (candidates.length === 0) return null;
-  // On invoices, the final summary total is typically the largest labeled match
   return Math.max(...candidates);
 }
 
 function extractDate(text: string): string | null {
-  // DD.MM.YYYY or DD-MM-YYYY
-  const dmy = text.match(/\b(0?[1-9]|[12]\d|3[01])[.\-/](0?[1-9]|1[0-2])[.\-/](20[2-3]\d)\b/);
+  const dmy = text.match(
+    /\b(0?[1-9]|[12]\d|3[01])[.\-/](0?[1-9]|1[0-2])[.\-/](20[2-3]\d)\b/
+  );
   if (dmy) {
-    const d = dmy[1].padStart(2, '0');
-    const m = dmy[2].padStart(2, '0');
-    const y = dmy[3];
-    return `${y}-${m}-${d}`;
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
   }
-  // YYYY-MM-DD
-  const ymd = text.match(/\b(20[2-3]\d)[.\-/](0?[1-9]|1[0-2])[.\-/](0?[1-9]|[12]\d|3[01])\b/);
+  const ymd = text.match(
+    /\b(20[2-3]\d)[.\-/](0?[1-9]|1[0-2])[.\-/](0?[1-9]|[12]\d|3[01])\b/
+  );
   if (ymd) {
-    const y = ymd[1];
-    const m = ymd[2].padStart(2, '0');
-    const d = ymd[3].padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
   }
   return null;
 }
 
 const KNOWN_STORES: Array<{ pattern: RegExp; label: string }> = [
-  { pattern: /castorama/i, label: 'Zakup — Castorama' },
-  { pattern: /leroy\s*merlin/i, label: 'Zakup — Leroy Merlin' },
-  { pattern: /\bobi\b/i, label: 'Zakup — OBI' },
-  { pattern: /bricomarch[eé]/i, label: 'Zakup — Bricomarché' },
-  { pattern: /mr[óo]wka|psb/i, label: 'Zakup — PSB Mrówka' },
-  { pattern: /orlen/i, label: 'Paliwo / zakup — Orlen' },
-  { pattern: /circle\s*k/i, label: 'Paliwo / zakup — Circle K' },
-  { pattern: /\bshell\b/i, label: 'Paliwo / zakup — Shell' },
-  { pattern: /\bbp\b/i, label: 'Paliwo / zakup — BP' },
-  { pattern: /\bmoya\b/i, label: 'Paliwo / zakup — Moya' },
-  { pattern: /w[üu]rth/i, label: 'Materiały — Würth' },
-  { pattern: /hilti/i, label: 'Narzędzia / materiały — Hilti' },
-  { pattern: /action/i, label: 'Zakup — Action' },
-  { pattern: /biedronka/i, label: 'Zakup — Biedronka' },
-  { pattern: /lidl/i, label: 'Zakup — Lidl' },
+  { pattern: /castorama/i, label: 'Castorama — materiały' },
+  { pattern: /leroy\s*merlin/i, label: 'Leroy Merlin — materiały' },
+  { pattern: /\bobi\b/i, label: 'OBI — materiały' },
+  { pattern: /bricomarch[eé]/i, label: 'Bricomarché — materiały' },
+  { pattern: /mr[óo]wka|psb/i, label: 'PSB Mrówka — materiały' },
+  { pattern: /orlen/i, label: 'Orlen — paliwo / zakup' },
+  { pattern: /circle\s*k/i, label: 'Circle K — paliwo / zakup' },
+  { pattern: /\bshell\b/i, label: 'Shell — paliwo / zakup' },
+  { pattern: /\bbp\b/i, label: 'BP — paliwo / zakup' },
+  { pattern: /\bmoya\b/i, label: 'Moya — paliwo / zakup' },
+  { pattern: /w[üu]rth/i, label: 'Würth — materiały' },
+  { pattern: /hilti/i, label: 'Hilti — narzędzia / materiały' },
+  { pattern: /action/i, label: 'Action — zakup' },
+  { pattern: /biedronka/i, label: 'Biedronka — zakup' },
+  { pattern: /lidl/i, label: 'Lidl — zakup' },
 ];
 
 function extractSuggestedItem(text: string): string | null {
@@ -208,23 +202,30 @@ export function parsePolishInvoiceText(rawText: string): ParsedInvoiceData {
   const moneyNum = '(\\d{1,3}(?:[\\s\\u00A0.]\\d{3})*[.,]\\d{2}|\\d+[.,]\\d{2})';
 
   const grossRegexes = [
-    new RegExp(`(?:Do\\s*zap[łl]aty|Pozosta[łl]o\\s*do\\s*zap[łl]aty)[^\\d\\n]{0,28}${moneyNum}`, 'gi'),
-    new RegExp(`(?:Razem\\s*brutto|Warto[śs][ćc]\\s*brutto|Kwota\\s*brutto|Suma\\s*brutto)[^\\d\\n]{0,28}${moneyNum}`, 'gi'),
-    new RegExp(`(?:SUMA\\s*PLN|RAZEM\\s*PLN|SUMA|RAZEM)[^\\d\\n]{0,20}${moneyNum}`, 'gi'),
-    new RegExp(`(?:Zap[łl]acono|Got[óo]wka|Karta\\s*p[łl]atnicza|Przelew)[^\\d\\n]{0,20}${moneyNum}`, 'gi'),
-  ];
-
-  const netRegexes = [
-    new RegExp(`(?:Razem\\s*netto|Warto[śs][ćc]\\s*netto|Kwota\\s*netto|Suma\\s*netto)[^\\d\\n]{0,28}${moneyNum}`, 'gi'),
-    new RegExp(`\\bNetto\\b[^\\d\\n]{0,18}${moneyNum}`, 'gi'),
+    new RegExp(
+      `(?:Do\\s*zap[łl]aty|Pozosta[łl]o\\s*do\\s*zap[łl]aty)[^\\d\\n]{0,28}${moneyNum}`,
+      'gi'
+    ),
+    new RegExp(
+      `(?:Razem\\s*brutto|Warto[śs][ćc]\\s*brutto|Kwota\\s*brutto|Suma\\s*brutto)[^\\d\\n]{0,28}${moneyNum}`,
+      'gi'
+    ),
+    new RegExp(
+      `(?:SUMA\\s*PLN|RAZEM\\s*PLN|SUMA|RAZEM)[^\\d\\n]{0,20}${moneyNum}`,
+      'gi'
+    ),
+    new RegExp(
+      `(?:Zap[łl]acono|Got[óo]wka|Karta\\s*p[łl]atnicza|Przelew)[^\\d\\n]{0,20}${moneyNum}`,
+      'gi'
+    ),
   ];
 
   let priceGross = extractLabeledAmount(normalizedText, grossRegexes);
-  let priceNet = extractLabeledAmount(normalizedText, netRegexes);
 
-  // Fallback for gross: find the largest money-like number in the document
+  // Fallback: largest money-like number in the document
   if (priceGross === null) {
-    const allMoneyRegex = /\b(\d{1,3}(?:[\s\u00A0]\d{3})*[.,]\d{2}|\d+[.,]\d{2})\b/g;
+    const allMoneyRegex =
+      /\b(\d{1,3}(?:[\s\u00A0]\d{3})*[.,]\d{2}|\d+[.,]\d{2})\b/g;
     const allAmounts: number[] = [];
     for (const match of normalizedText.matchAll(allMoneyRegex)) {
       const val = parseMoneyString(match[1] ?? '');
@@ -235,22 +236,9 @@ export function parsePolishInvoiceText(rawText: string): ParsedInvoiceData {
     }
   }
 
-  // Sanity check: net should not exceed gross
-  if (priceNet !== null && priceGross !== null && priceNet > priceGross) {
-    priceNet = null;
-  }
-
-  let netEstimatedFromVat23 = false;
-  if (priceGross !== null && priceNet === null) {
-    priceNet = Math.round((priceGross / 1.23) * 100) / 100;
-    netEstimatedFromVat23 = true;
-  }
-
   return {
     documentNumber,
     priceGross,
-    priceNet,
-    netEstimatedFromVat23,
     detectedDate: extractDate(normalizedText),
     suggestedItem: extractSuggestedItem(normalizedText),
     rawText: normalizedText.trim(),
@@ -277,7 +265,7 @@ export async function scanInvoiceImage(
       } else if (m.status === 'recognizing text') {
         onProgress?.(
           50 + Math.round((m.progress ?? 0) * 48),
-          'Odczytywanie numeru FV i kwoty...'
+          'Odczytywanie numeru dokumentu i kwoty...'
         );
       }
     },

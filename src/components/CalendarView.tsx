@@ -65,16 +65,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Global unsettled summary (all time)
   const unsettledSummary = useMemo(() => {
     let gross = 0;
-    let net = 0;
     let count = 0;
     for (const p of purchases) {
       if (!p.settlementId) {
         gross += p.priceGross;
-        net += p.priceNet;
         count += 1;
       }
     }
-    return { gross, net, count };
+    return { gross, count };
   }, [purchases]);
 
   // Current visible month summary
@@ -115,13 +113,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <span className="hero-label">Do zwrotu z firmy (nierozliczone)</span>
             <div className="hero-amount">{formatPLN(unsettledSummary.gross)}</div>
             <div className="hero-sub">
-              Netto: {formatPLN(unsettledSummary.net)} ·{' '}
               {unsettledSummary.count}{' '}
               {unsettledSummary.count === 1
-                ? 'dokument'
+                ? 'nierozliczony dokument'
                 : unsettledSummary.count >= 2 && unsettledSummary.count <= 4
-                ? 'dokumenty'
-                : 'dokumentów'}
+                ? 'nierozliczone dokumenty'
+                : 'nierozliczonych dokumentów'}
             </div>
           </div>
           <div className="hero-icon">
@@ -262,7 +259,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </span>
           </div>
           <p className="calendar-hint">
-            Kliknij dowolny dzień, aby dopisać fakturę lub paragon.
+            Kliknij dowolny dzień, aby dopisać FV, WZ lub paragon.
           </p>
         </div>
       </section>

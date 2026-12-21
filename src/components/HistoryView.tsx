@@ -163,8 +163,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                           ? 'dokument'
                           : s.count <= 4
                           ? 'dokumenty'
-                          : 'dokumentów'}{' '}
-                        · netto {formatPLN(s.totalNet)}
+                          : 'dokumentów'}
                       </span>
                     </div>
 
@@ -223,15 +222,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                   · {formatDateShortPL(p.date)}
                                 </span>
                               </div>
-                              <div className="mini-item-desc">
-                                {p.item} ({p.quantity})
-                              </div>
+                              <div className="mini-item-desc">{p.item}</div>
                             </div>
                             <div className="mini-prices">
                               <strong>{formatPLN(p.priceGross)}</strong>
-                              <span className="price-net">
-                                netto {formatPLN(p.priceNet)}
-                              </span>
                             </div>
                           </div>
                         ))}
@@ -354,14 +348,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     </div>
                     <div className="purchase-desc">
                       <strong>{p.item}</strong>
-                      <span className="purchase-qty">Ilość: {p.quantity}</span>
                     </div>
                     <div className="purchase-prices">
                       <span className="price-gross">
                         {formatPLN(p.priceGross)}
-                      </span>
-                      <span className="price-net">
-                        netto {formatPLN(p.priceNet)}
                       </span>
                     </div>
                   </div>

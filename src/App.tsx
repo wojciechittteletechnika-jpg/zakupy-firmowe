@@ -59,8 +59,6 @@ export function App() {
     date: string;
     documentNumber: string;
     item: string;
-    quantity: string;
-    priceNet: number;
     priceGross: number;
   }) => {
     const newPurchase: Purchase = {
@@ -78,8 +76,6 @@ export function App() {
     data: {
       documentNumber: string;
       item: string;
-      quantity: string;
-      priceNet: number;
       priceGross: number;
     }
   ) => {
@@ -100,8 +96,6 @@ export function App() {
     if (items.length === 0) return;
 
     const settlementId = generateId('roz');
-    const totalNet =
-      Math.round(items.reduce((sum, p) => sum + p.priceNet, 0) * 100) / 100;
     const totalGross =
       Math.round(items.reduce((sum, p) => sum + p.priceGross, 0) * 100) / 100;
 
@@ -110,7 +104,6 @@ export function App() {
       settledAt: new Date().toISOString(),
       note,
       purchaseIds: items.map((p) => p.id),
-      totalNet,
       totalGross,
       count: items.length,
     };

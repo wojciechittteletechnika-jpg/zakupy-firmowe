@@ -17,17 +17,14 @@ export function exportPurchasesToCSV(
   filenamePrefix: string
 ): void {
   const sorted = [...purchases].sort((a, b) => a.date.localeCompare(b.date));
-  const totalNet = sorted.reduce((acc, p) => acc + p.priceNet, 0);
   const totalGross = sorted.reduce((acc, p) => acc + p.priceGross, 0);
 
   const header = [
     'Lp.',
     'Data zakupu',
-    'Nr FV / paragonu',
+    'Nr FV / WZ / paragonu',
     'Co kupiono',
-    'Ilość',
-    'Cena netto (PLN)',
-    'Cena brutto (PLN)',
+    'Kwota brutto (PLN)',
     'Status',
   ];
 
@@ -36,8 +33,6 @@ export function exportPurchasesToCSV(
     formatDateShortPL(p.date),
     p.documentNumber,
     p.item,
-    p.quantity,
-    formatNumberPL(p.priceNet),
     formatNumberPL(p.priceGross),
     p.settlementId ? 'Rozliczone' : 'Do zwrotu',
   ]);
@@ -46,9 +41,7 @@ export function exportPurchasesToCSV(
     '',
     '',
     '',
-    'RAZEM',
-    String(sorted.length),
-    formatNumberPL(totalNet),
+    `RAZEM (${sorted.length} dok.)`,
     formatNumberPL(totalGross),
     '',
   ];
@@ -57,7 +50,6 @@ export function exportPurchasesToCSV(
     .map((row) => row.map(escapeCsvCell).join(';'))
     .join('\r\n');
 
-  // UTF-8 BOM so Excel displays Polish diacritics correctly
   const blob = new Blob(['\uFEFF' + lines], {
     type: 'text/csv;charset=utf-8',
   });
@@ -70,8 +62,7 @@ export function exportPurchasesToCSV(
 }
 
 /**
- * Opens a clean print/PDF view of the selected purchases in a new window (or prints via hidden iframe)
- * so the user can save directly as PDF on mobile or desktop.
+ * Opens a clean print/PDF view of the selected purchases.
  */
 export function exportPurchasesToPDF(
   purchases: Purchase[],
@@ -79,7 +70,6 @@ export function exportPurchasesToPDF(
   subtitle?: string
 ): void {
   const sorted = [...purchases].sort((a, b) => a.date.localeCompare(b.date));
-  const totalNet = sorted.reduce((acc, p) => acc + p.priceNet, 0);
   const totalGross = sorted.reduce((acc, p) => acc + p.priceGross, 0);
 
   const escapeHtml = (s: string) =>
@@ -97,8 +87,6 @@ export function exportPurchasesToPDF(
         <td>${escapeHtml(formatDateShortPL(p.date))}</td>
         <td class="mono">${escapeHtml(p.documentNumber)}</td>
         <td>${escapeHtml(p.item)}</td>
-        <td>${escapeHtml(p.quantity)}</td>
-        <td class="num">${escapeHtml(formatPLN(p.priceNet))}</td>
         <td class="num bold">${escapeHtml(formatPLN(p.priceGross))}</td>
       </tr>`
     )
@@ -158,11 +146,9 @@ export function exportPurchasesToPDF(
       <tr>
         <th class="num">Lp.</th>
         <th>Data</th>
-        <th>Nr FV / paragonu</th>
-        <th>Zakup</th>
-        <th>Ilość</th>
-        <th class="num">Netto</th>
-        <th class="num">Brutto</th>
+        <th>Nr FV / WZ / paragonu</th>
+        <th>Co kupiono</th>
+        <th class="num">Kwota brutto</th>
       </tr>
     </thead>
     <tbody>
@@ -170,8 +156,7 @@ export function exportPurchasesToPDF(
     </tbody>
     <tfoot>
       <tr>
-        <td colspan="5">RAZEM DO ROZLICZENIA</td>
-        <td class="num">${escapeHtml(formatPLN(totalNet))}</td>
+        <td colspan="4">RAZEM DO ROZLICZENIA</td>
         <td class="num">${escapeHtml(formatPLN(totalGross))}</td>
       </tr>
     </tfoot>
@@ -194,7 +179,6 @@ export function exportPurchasesToPDF(
     printWin.document.write(html);
     printWin.document.close();
   } else {
-    // Fallback when popups are blocked: download as printable HTML
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

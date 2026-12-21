@@ -2,15 +2,11 @@ export interface Purchase {
   id: string;
   /** Date in YYYY-MM-DD format */
   date: string;
-  /** Invoice or receipt number (nr FV lub paragonu) */
+  /** Invoice, WZ, or receipt number (nr FV / WZ / paragonu) */
   documentNumber: string;
-  /** What was purchased (co kupowałeś) */
+  /** Short description of what was bought (co kupiono) */
   item: string;
-  /** Quantity (ile), e.g. "2 szt.", "10 m", "1" */
-  quantity: string;
-  /** Net price in PLN */
-  priceNet: number;
-  /** Gross price in PLN */
+  /** Final gross amount in PLN */
   priceGross: number;
   /** Timestamp when added */
   createdAt: string;
@@ -26,8 +22,7 @@ export interface Settlement {
   note: string;
   /** IDs of purchases included in this settlement */
   purchaseIds: string[];
-  /** Snapshot totals */
-  totalNet: number;
+  /** Snapshot total gross amount */
   totalGross: number;
   count: number;
 }
